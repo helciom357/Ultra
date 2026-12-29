@@ -3,7 +3,8 @@
 Conta `8fc3be0ed7ef9a5c0a55a8bdc0e87bbd`, Worker `thoth-ultra-app`, subdomínio workers.dev `thothassessoria` (já registrado).
 Endereço: https://thoth-ultra-app.thothassessoria.workers.dev
 Precisa do ambiente "Thoth Ultra App" (libera api.cloudflare.com e o endereço acima). No ambiente padrão o envio dá 403 no proxy.
-Situação em 2026-12-29: o Worker ainda não existe. Banco de teste pronto (`tukpuedelqxkyglhxttu`), sem nenhum usuário.
+Situação em 2026-12-29: publicado no endereço de teste (commit 3301269), sem nenhuma chave cadastrada. Banco de teste pronto (`tukpuedelqxkyglhxttu`), sem nenhum usuário.
+Nos primeiros segundos depois de criar o Worker, algumas rotas respondem 404 em texto puro do próprio Cloudflare; confira de novo antes de procurar erro.
 
 1. `git clone repositorio.bundle ultra` e trabalhe na cópia. As imagens soltas desta pasta ganham metadados no disco compartilhado, então só o bundle é fiel.
 2. `node teste/manifesto.js` mostra o manifesto. Pelo conector do Cloudflare (`execute`), POST `/accounts/{conta}/workers/scripts/thoth-ultra-app/assets-upload-session` com `{ manifest }`. Volta um `jwt` de 1 hora e `buckets`. Sem buckets, o próprio jwt já serve no passo 4.
