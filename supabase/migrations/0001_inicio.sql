@@ -2,7 +2,7 @@
 -- Ninguém acessa estas tabelas direto. Só o servidor (service_role), e só pelas funções abaixo.
 
 create table equipe (
-  id uuid primary key references auth.users(id) on delete cascade,
+  id uuid primary key references auth.users(id),
   nome text not null check (length(nome) between 2 and 60),
   email text not null unique,
   papel text not null default 'consulta' check (papel in ('admin', 'aprova', 'consulta')),
@@ -12,7 +12,7 @@ create table equipe (
   criado_em timestamptz not null default now()
 );
 
--- Um documento por item. dados nulo = item apagado (fica o registro para as outras telas saberem).
+-- Um documento por item. dados nulo = item tirado da tela (o registro e as versões anteriores ficam).
 create table docs (
   col text not null check (col in ('app', 'tcard', 'ses', 'cron')),
   id text not null check (id ~ '^[A-Za-z0-9_-]{1,120}$'),
@@ -24,6 +24,20 @@ create table docs (
 );
 create index docs_em on docs (em);
 create index docs_cron on docs ((dados->>'c')) where col = 'cron';
+
+-- Toda versão anterior de um item fica guardada aqui, com quem mudou e quando.
+create table docs_versoes (
+  n bigint generated always as identity primary key,
+  col text not null, id text not null, rev integer not null, dados jsonb, em timestamptz not null, por text,
+  guardado_em timestamptz not null default now()
+);
+create index docs_versoes_i on docs_versoes (col, id, rev);
+create function guarda_versao() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if old.col <> 'ses' then insert into docs_versoes (col, id, rev, dados, em, por) values (old.col, old.id, old.rev, old.dados, old.em, old.por); end if;
+  return new;
+end $$;
+create trigger docs_guarda before update on docs for each row execute function guarda_versao();
 
 create table links (
   token text primary key check (token ~ '^[A-Za-z0-9_-]{22,64}$'),
@@ -44,15 +58,16 @@ create table historico (
   quem text, acao text not null, alvo text, extra jsonb
 );
 
-create table tentativas (chave text not null, em timestamptz not null default now());
-create index tentativas_i on tentativas (chave, em);
+create table tentativas (chave text primary key, n integer not null default 0, desde timestamptz not null default now());
 
 alter table equipe enable row level security;
 alter table docs enable row level security;
+alter table docs_versoes enable row level security;
 alter table links enable row level security;
 alter table historico enable row level security;
 alter table tentativas enable row level security;
-revoke all on equipe, docs, links, historico, tentativas from public, anon, authenticated;
+-- Nem o servidor mexe nas tabelas direto. Ele só tem as funções, e nenhuma delas apaga registros.
+revoke all on equipe, docs, docs_versoes, links, historico, tentativas from public, anon, authenticated, service_role;
 
 -- ---------- equipe ----------
 create function quem(p_id uuid) returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
@@ -93,15 +108,14 @@ begin
 end $$;
 
 -- ---------- limite de tentativas ----------
-create function pode_tentar(p_chave text, p_max integer, p_seg integer) returns boolean language plpgsql security definer set search_path = public, pg_temp as $$
-begin
-  perform pg_advisory_xact_lock(hashtext(p_chave));
-  delete from tentativas where em < now() - interval '1 day';
-  if (select count(*) from tentativas where chave = p_chave and em > now() - make_interval(secs => p_seg)) >= p_max then return false; end if;
-  insert into tentativas (chave) values (p_chave);
-  return true;
-end $$;
-create function limpa_tentativas(p_chave text) returns void language sql security definer set search_path = public, pg_temp as $$ delete from tentativas where chave = p_chave; $$;
+create function pode_tentar(p_chave text, p_max integer, p_seg integer) returns boolean language sql security definer set search_path = public, pg_temp as $$
+  insert into tentativas as t (chave, n) values (p_chave, 1)
+  on conflict (chave) do update set
+    n = case when t.desde < now() - make_interval(secs => p_seg) then 1 else t.n + 1 end,
+    desde = case when t.desde < now() - make_interval(secs => p_seg) then now() else t.desde end
+  returning n <= p_max;
+$$;
+create function limpa_tentativas(p_chave text) returns void language sql security definer set search_path = public, pg_temp as $$ update tentativas set n = 0 where chave = p_chave; $$;
 
 -- ---------- documentos ----------
 -- Sem p_desde: tudo que existe. Com p_desde: o que mudou, com folga de 15 s para gravações que terminaram fora de ordem.
@@ -122,6 +136,16 @@ begin
   update docs set dados = p_dados, rev = rev + 1, em = clock_timestamp(), por = p_por where col = p_col and id = p_id returning * into a;
   return jsonb_build_object('ok', true, 'rev', a.rev);
 end $$;
+
+-- Cópia completa para o administrador baixar.
+create function copia() returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+  select jsonb_build_object('feita_em', now(),
+    'docs', (select coalesce(jsonb_agg(to_jsonb(d)), '[]') from docs d where col <> 'ses'),
+    'versoes', (select coalesce(jsonb_agg(to_jsonb(v) order by n), '[]') from docs_versoes v),
+    'links', (select coalesce(jsonb_agg(to_jsonb(l) - 'token'), '[]') from links l),
+    'equipe', (select coalesce(jsonb_agg(to_jsonb(e)), '[]') from equipe e),
+    'historico', (select coalesce(jsonb_agg(to_jsonb(h) order by n), '[]') from historico h));
+$$;
 
 -- ---------- link do cliente ----------
 create function link_cria(p_token text, p_cron text, p_cliente text, p_mes text, p_dias integer, p_por text) returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$

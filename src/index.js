@@ -111,6 +111,7 @@ const equipe = {
     return J({ link: await rpc(env, 'link_cria', { p_token: token(), p_cron: c, p_cliente: cl, p_mes: txt(d.mes, 40, 'mês'), p_dias: 45, p_por: eu.nome }) });
   },
   'GET /api/equipe': async (rq, env, eu) => { exige(eu, 'admin'); return J(await rpc(env, 'equipe_lista', {}, true)); },
+  'GET /api/copia': async (rq, env, eu) => { exige(eu, 'admin'); return J(await rpc(env, 'copia', {}, true)); },
   'POST /api/equipe': async (rq, env, eu) => {
     exige(eu, 'admin'); const d = await corpo(rq, 3000), nome = txt(d.nome, 60, 'nome'), email = txt(d.email, 200, 'e-mail').toLowerCase(), papel = d.papel, ibis = txt(d.nome_ibis, 60, 'nome') || null; let id = d.id, senha = null;
     if (nome.length < 2 || !['admin', 'aprova', 'consulta'].includes(papel) || (id ? !UUID.test(id) : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) throw new Erro(400, 'invalido', 'confira nome, e-mail e permissão');
@@ -149,15 +150,14 @@ export default {
       if (rq.method !== 'GET' && rq.headers.get('origin') !== u.origin) throw new Erro(403, 'origem', 'pedido de outro endereço');
       const cl = u.pathname.match(/^\/api\/cliente\/([\w-]{22,64})(\/.*)?$/); if (cl) return await cliente(rq, env, cl[1], cl[2] || '');
       if (livres[k]) return await livres[k](rq, env);
-      const im = u.pathname.match(/^\/_blob\/([0-9a-f]{32})$/), del = rq.method === 'DELETE' && u.pathname.match(/^\/api\/arte\/([0-9a-f]{32})$/);
+      const im = u.pathname.match(/^\/_blob\/([0-9a-f]{32})$/);
       /* Imagens do próprio app, iguais para todo mundo */
       if (im && rq.method === 'GET' && FIXAS[im[1]]) return env.ASSETS.fetch(new URL(`/_blob/${im[1]}.${FIXAS[im[1]]}`, u));
-      if (!equipe[k] && !del && !(im && rq.method === 'GET')) throw new Erro(404, 'rota', 'não encontrado');
+      if (!equipe[k] && !(im && rq.method === 'GET')) throw new Erro(404, 'rota', 'não encontrado');
       const { eu, tk, novos } = await sessao(rq, env); let r;
       if (eu.trocar_senha && k !== 'GET /api/eu' && k !== 'POST /api/senha') throw new Erro(403, 'trocar', 'troque a senha provisória para continuar');
       try {
         if (im) r = await arte(env, im[1]);
-        else if (del) { exige(eu, 'admin', 'aprova'); const x = await sb(env, '/storage/v1/object/artes/' + del[1], { method: 'DELETE' }); r = J({ ok: x.ok }); }
         else r = await equipe[k](rq, env, eu, tk);
       } catch (e) { r = falha(e); }
       return r.headers.has('set-cookie') ? r : comCk(r, novos);

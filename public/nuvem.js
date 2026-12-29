@@ -33,7 +33,7 @@ setInterval(puxa, 20000); document.addEventListener('visibilitychange', puxa);
 
 /* ---------- o que o app espera encontrar ---------- */
 const mcp = { callTool: async (s, t, i) => ({ payload: await api('POST', '/api/chama', { s, t, i }) }) };
-const assets = { upload: b => api('POST', '/api/arte', b, b.type), delete: id => api('DELETE', '/api/arte/' + id) };
+const assets = { upload: b => api('POST', '/api/arte', b, b.type), /* O servidor nunca apaga imagens: a versão anterior do post ainda precisa delas */ delete: async () => {} };
 const downloads = { save: async ({ filename, data }) => { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); } };
 const eu = api('GET', '/api/eu').then(e => {
   if (e.trocar) { location.replace('/entrar'); return new Promise(() => {}); }
@@ -50,12 +50,13 @@ window.claude = { use: async n => { await eu.catch(() => new Promise(() => {}));
 const PAP = { admin: 'Administra', aprova: 'Executa ações', consulta: 'Só consulta' };
 T.conta = () => T.eu ? `<a href="#conta" ${location.hash === '#conta' ? 'aria-current="page"' : ''}>${T.ic('cli', 18)}${esc(T.eu.nome)}</a>` : '';
 T.act.sairApp = async () => { await api('POST', '/api/sair', {}).catch(() => {}); limpa(); location.replace('/entrar'); };
+T.act.copia = async b => { b.disabled = true; try { await T.file(`ultra-app-copia-${T.hoje()}.json`, JSON.stringify(await api('GET', '/api/copia')), 'application/json'); } catch (e) { T.toast(e.txt || 'Não deu para baixar.'); } b.disabled = false; };
 let gente = [];
 const pinta = el => T.load(el, 'a equipe', 'servidor', () => api('GET', '/api/equipe'), l => {
   gente = l; el.innerHTML = `<div class="lst">${l.map(p => `<button class="it" data-act="pessoa" data-id="${esc(p.id)}"><span class="t">${esc(p.nome)}<small>${esc(p.email)}</small></span><span class="chip ${!p.ativo ? '' : p.papel === 'consulta' ? '' : 'ac'}">${p.ativo ? PAP[p.papel] : 'Sem acesso'}</span></button>`).join('')}</div>`;
 });
 T.routes.conta = el => {
-  el.innerHTML = T.head('Conta e equipe', 'Seu acesso e, para quem administra, o acesso das outras pessoas.', '<button class="btn" data-act="sairApp">Sair</button>') + `<section class="pn"><h2>${esc(T.eu?.nome || '')}</h2><p class="s" style="margin:6px 0 14px">${PAP[T.eu?.papel] || ''}</p><a class="btn sm" href="/entrar?senha=1">Trocar minha senha</a></section>${T.eu?.papel === 'admin' ? '<div class="hd" style="margin-top:28px"><div><h2 class="h1">Equipe</h2><p>Quem só consulta vê tudo, mas não muda nada. Quem executa ações move etapas, edita posts e pede mudanças para a Íbis.</p></div><button class="btn pri" data-act="pessoa">Adicionar pessoa</button></div><div id="eqp"></div>' : ''}`;
+  el.innerHTML = T.head('Conta e equipe', 'Seu acesso e, para quem administra, o acesso das outras pessoas.', '<button class="btn" data-act="sairApp">Sair</button>') + `<section class="pn"><h2>${esc(T.eu?.nome || '')}</h2><p class="s" style="margin:6px 0 14px">${PAP[T.eu?.papel] || ''}</p><div class="row"><a class="btn sm" href="/entrar?senha=1">Trocar minha senha</a>${T.eu?.papel === 'admin' ? '<button class="btn sm" data-act="copia">Baixar cópia dos dados</button>' : ''}</div></section>${T.eu?.papel === 'admin' ? '<div class="hd" style="margin-top:28px"><div><h2 class="h1">Equipe</h2><p>Quem só consulta vê tudo, mas não muda nada. Quem executa ações move etapas, edita posts e pede mudanças para a Íbis.</p></div><button class="btn pri" data-act="pessoa">Adicionar pessoa</button></div><div id="eqp"></div>' : ''}`;
   const e = T.$('#eqp', el); if (e) pinta(e); else if (!T.eu) eu.then(() => T.render(), () => {});
 };
 T.act.pessoa = b => { const p = gente.find(x => x.id === b.dataset.id) || { papel: 'consulta', ativo: true };

@@ -23,5 +23,7 @@ Mover uma tarefa para "subir conteúdo" programa e publica posts de verdade, tam
 
 ## Pendências conhecidas
 
+- Nada é apagado: itens tirados da tela e versões anteriores ficam em `docs_versoes`, e as imagens ficam no Storage. O administrador baixa uma cópia em Conta e equipe (sem as imagens).
+- O plano grátis do Supabase não tem backup automático.
 - O T.Card aqui ainda é a demonstração. O sistema real é uma instalação separada, em PHP.
 - A Íbis ainda programa os posts lendo o PDF anexado na tarefa, não os posts aprovados no app.
