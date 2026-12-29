@@ -1,0 +1,5 @@
+# Copie para .dev.vars (que não vai para o GitHub) para rodar no computador.
+SUPABASE_SECRET=
+SUPABASE_PUBLICA=
+N8N_TOKEN=
+CLICKUP_TOKEN=

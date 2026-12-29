@@ -1,0 +1,7 @@
+/* Páginas fora do menu: entrar e aprovação do cliente */
+.fora main{margin:0 auto;padding:24px 16px 0}
+.fora main>form{display:grid;gap:16px;padding:28px 24px;border:1px solid var(--ln);border-radius:22px;background:var(--p)}
+body:has(#login) main{max-width:420px;padding-top:max(24px,14vh)}body:has(#login) main>img{display:block;margin:0 0 28px 4px}
+.fora form .err:empty{display:none}
+#cv{max-width:940px;margin-inline:auto}
+.fora .empty{margin-top:12vh}

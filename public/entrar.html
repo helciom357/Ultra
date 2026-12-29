@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/png" href="/_blob/4480e30e1f01b9d88f392d6b05103e48">
+<title>Entrar no Thoth Ultra App</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,600;125,700;125,800&family=Poppins:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/fora.css">
+</head>
+<body class="fora">
+<main id="main">
+  <img src="/_blob/2a28a6982aa99271d4ed29d728ee9aa5" alt="THOTH" height="17">
+  <form id="login" hidden><h1>Ultra App</h1>
+    <label>E-mail<input type="email" name="email" autocomplete="username" required maxlength="200"></label>
+    <label>Senha<input type="password" name="senha" autocomplete="current-password" required maxlength="200"></label>
+    <p class="err" role="alert"></p><button class="btn pri">Entrar</button><p class="s">Esqueceu a senha? Peça uma nova para quem administra o app.</p></form>
+  <form id="troca" hidden><h1>Crie sua senha</h1><p class="s">Use pelo menos 10 caracteres.</p>
+    <label>Senha atual<input type="password" name="atual" autocomplete="current-password" required maxlength="200"></label>
+    <label>Nova senha<input type="password" name="nova" autocomplete="new-password" required minlength="10" maxlength="72"></label>
+    <label>Repita a nova senha<input type="password" name="de" autocomplete="new-password" required minlength="10" maxlength="72"></label>
+    <p class="err" role="alert"></p><button class="btn pri">Salvar senha</button></form>
+</main>
+<script src="/entrar.js"></script>
+</body>
+</html>
