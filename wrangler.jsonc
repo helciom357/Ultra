@@ -11,6 +11,6 @@
   "vars": {
     "SUPABASE_URL": "https://tukpuedelqxkyglhxttu.supabase.co",
     "SUPABASE_PUBLICA": "sb_publishable_0GqA0agNlpgb7cilkCAoXA_H-G0NhJh",
-    "N8N_MCP_URL": ""
+    "N8N_MCP_URL": "https://thothaassessoria.app.n8n.cloud/mcp-server/http"
   }
 }
