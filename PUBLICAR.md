@@ -17,6 +17,11 @@ Nos primeiros segundos depois de criar o Worker, algumas rotas respondem 404 em 
 5. POST `/accounts/{conta}/workers/scripts/thoth-ultra-app/subdomain` com `{ enabled: true, previews_enabled: false }`.
 6. Confira: `/entrar` abre com os cabeçalhos de `_headers`; `/api/eu` e `/api/docs` dão 401 sem sessão (503 se faltar o segredo do banco); POST sem Origin dá 403; `/src/index.js` dá 404.
 
+## Subdomínio próprio (ultra.thothassessoria.com)
+O domínio não usa o DNS do Cloudflare, e o Worker só aceita domínio próprio de zona hospedada lá. Por isso existe o projeto Pages `thoth-ultra-app` (https://thoth-ultra-app.pages.dev): ele só repassa tudo ao Worker pela ligação de serviço `APP` (código em `entrada/_worker.js`). O domínio está cadastrado nesse projeto e depende de um CNAME `ultra` apontando para `thoth-ultra-app.pages.dev` no DNS do domínio.
+Publicar versão nova continua igual: só o Worker muda, o Pages não precisa ser reenviado.
+O login vale por endereço: quem entrou em um precisa entrar de novo no outro.
+
 ## Chaves, sempre digitadas pela pessoa no painel do Cloudflare, nunca no chat
 Worker thoth-ultra-app > Settings > Variables and Secrets:
 - `SUPABASE_SECRET` (Secret): Supabase > Project Settings > API Keys > Secret keys
