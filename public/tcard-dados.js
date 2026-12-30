@@ -1,7 +1,7 @@
 {
 const K = T.tc = {}; const { esc } = T;
-/* Loja de demonstração: tudo aqui é inventado. Edições ficam no banco, uma por item. */
-const SEED = {
+/* Loja de demonstração: tudo aqui é inventado e só aparece no artefato. No app próprio o cadastro começa vazio. Edições ficam no banco, uma por item. */
+const SEED = T.casa ? { set: { main: { falha: false, cron: 0 } } } : {
   tenant: { demo: { name: 'Demo Motors', slug: 'demo-motors', tag_limit: 10, privacy_url: 'https://example.com/privacidade', pixel_id: '000000000000000', test_code: 'TEST00000', meta: true, status: 1 } },
   store: {
     barra: { tenant: 'demo', name: 'Demo Motors Barra', slug: 'barra', color: '#D61F38', logo: 'demo', whatsapp: '5521900000010', phone: '552100000010', email: 'barra@example.com', address: 'Av. das Américas, 5000', city: 'Rio de Janeiro', bairro: 'Barra da Tijuca', state: 'RJ', lat: '-23.0003', lng: '-43.3500', hours: 'Seg a sex, 8h às 19h. Sáb, 9h às 14h.', status: 1 },
@@ -12,7 +12,7 @@ const SEED = {
   user: { u1: { name: 'Agência Thoth', email: 'agencia@example.com', role: 'admin', tenant: '', status: 1 }, u2: { name: 'Gestor Demo Motors', email: 'gestor@example.com', role: 'gestor', tenant: 'demo', status: 1 } },
   redir: {}, set: { main: { falha: false, cron: 0 } }
 };
-K.TYPES = { tenant: 'cliente', store: 'loja', seller: 'vendedor', tag: 'tag', user: 'usuário' };
+K.TYPES = { set: 'configuração', tenant: 'cliente', store: 'loja', seller: 'vendedor', tag: 'tag', user: 'usuário' };
 K.obj = t => { const o = {}; for (const [id, d] of Object.entries(SEED[t] || {})) o[id] = d; for (const [k, d] of Object.entries(T.coll('tcard'))) if (d.t === t) o[d.id] = d.d; return o; };
 K.all = t => Object.entries(K.obj(t)).map(([id, d]) => ({ id, ...d }));
 K.one = (t, id) => { const d = K.obj(t)[id]; return d ? { id, ...d } : null; };
@@ -21,29 +21,33 @@ K.put = (t, id, d, quiet) => {
   if (!quiet) { const dif = Object.keys(d).filter(k => k !== 'id' && String(old?.[k] ?? '') !== String(nd[k] ?? '')).map(k => ({ k, de: String(old?.[k] ?? '').slice(0, 80), para: String(nd[k] ?? '').slice(0, 80) })); if (old && !dif.length) return Promise.resolve(true); audit(t, id, nd.name || nd.label || id, old ? 'editou' : 'criou', dif, nd.tenant || (t === 'tenant' ? id : '')); }
   return T.save('tcard', `${t}-${id}`, { t, id, d: nd });
 };
-K.role = () => T.ls.get('role', 'admin'); K.gt = () => K.role() === 'gestor' ? 'demo' : '';
+/* Visão escolhida: 'admin' ou 'gestor:cliente' */
+const visao = () => { const r = T.ls.get('role', 'admin'); if (r === 'gestor') return T.casa ? 'admin' : 'gestor:demo'; return r.startsWith('gestor:') && !K.one('tenant', r.slice(7)) ? 'admin' : r; };
+K.vis = visao; K.role = () => visao() === 'admin' ? 'admin' : 'gestor'; K.gt = () => visao() === 'admin' ? '' : visao().slice(7);
 K.mine = t => { const g = K.gt(); return K.all(t).filter(x => !g || (t === 'tenant' ? x.id === g : x.tenant === g)); };
 
 /* Sessão: eventos e histórico deste navegador, num documento só */
 const sid = 's' + T.uid(); const ses = { at: Date.now(), ev: [], au: [] }; let tm;
 const keep = () => { clearTimeout(tm); tm = setTimeout(() => T.save('ses', sid, { at: ses.at, ev: ses.ev.slice(-300), au: ses.au.slice(-200) }), 900); };
-const audit = (t, id, nome, acao, dif, tenant) => { ses.au.push({ at: Date.now(), t, id, nome, acao, dif, tenant, por: K.role() === 'admin' ? 'Administrador' : 'Gestor' }); keep(); };
-K.audits = () => [...Object.entries(T.coll('ses')).filter(([k]) => k !== sid).flatMap(([, d]) => d.au || []), ...ses.au].sort((a, b) => b.at - a.at);
+/* No app próprio, o que foi gravado com a antiga loja de demonstração não aparece */
+const real = x => !T.casa || x.tenant !== 'demo';
+const audit = (t, id, nome, acao, dif, tenant) => { ses.au.push({ at: Date.now(), t, id, nome, acao, dif, tenant, por: T.casa ? T.eu?.nome || 'Equipe' : K.role() === 'admin' ? 'Administrador' : 'Gestor' }); keep(); };
+K.audits = () => [...Object.entries(T.coll('ses')).filter(([k]) => k !== sid).flatMap(([, d]) => d.au || []), ...ses.au].filter(real).sort((a, b) => b.at - a.at);
 
 /* 30 dias de movimento de exemplo, sempre igual */
-const seedEv = (() => { let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647, o = [], ps = [['sul', 'marcus', 'K7M2QX', 5], ['barra', 'cidney', 'B4T9WN', 6], ['barra', 'juliana', 'H3R6JP', 4], ['barra', 'rafael', 'D8V5FA', 2], ['barra', 'patricia', '', 1]], t0 = +T.fromKey(T.hoje());
+const seedEv = T.casa ? [] : (() => { let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647, o = [], ps = [['sul', 'marcus', 'K7M2QX', 5], ['barra', 'cidney', 'B4T9WN', 6], ['barra', 'juliana', 'H3R6JP', 4], ['barra', 'rafael', 'D8V5FA', 2], ['barra', 'patricia', '', 1]], t0 = +T.fromKey(T.hoje());
   for (let d = 1; d <= 30; d++) for (const [st, se, tag, w] of ps) for (let i = 0, q = Math.floor(r() * w + (T.wd(T.addD(T.hoje(), -d)) ? .6 : 0)); i < q; i++) {
     const at = t0 - d * 864e5 + (9 + r() * 9) * 36e5, src = tag ? (r() < .7 ? 'nfc' : 'qr') : 'link', c = r() < .72, e = (name, act = '') => o.push({ id: 'x' + o.length, at: at + o.length % 60 * 1000, tenant: 'demo', st, se, tag, name, act, src, cons: c, status: c ? 'enviado' : 'interno', why: c ? '' : 'sem consentimento' });
     if (tag) e('VisitaLoja'); e('ViewContent'); if (r() < .42) e('Contact', 'whatsapp'); if (r() < .16) e('Lead', 'vcard'); if (r() < .12) e('FindLocation', r() < .5 ? 'waze' : 'maps');
   } return o; })();
-K.events = () => { const g = K.gt(), l = [...seedEv, ...Object.entries(T.coll('ses')).filter(([k]) => k !== sid).flatMap(([, d]) => d.ev || []), ...ses.ev].sort((a, b) => b.at - a.at); return g ? l.filter(e => e.tenant === g) : l; };
+K.events = () => { const g = K.gt(), l = [...seedEv, ...Object.entries(T.coll('ses')).filter(([k]) => k !== sid).flatMap(([, d]) => d.ev || []), ...ses.ev].filter(real).sort((a, b) => b.at - a.at); return g ? l.filter(e => e.tenant === g) : l; };
 K.own = () => ses.ev;
 
 /* Motor de eventos */
 const WAIT = [1, 5, 15, 60, 240]; K.WAIT = WAIT;
 K.vid = (() => { let v = T.ls.get('vid'); if (!v) T.ls.set('vid', v = T.uid()); return v; })();
 K.cons = tn => { const c = T.ls.get('cons.' + tn); return c && Date.now() - c.at < 180 * 864e5 ? c.v : null; };
-const envia = e => { if (K.obj('set').main.falha) { const w = WAIT[e.att || 0]; e.att = (e.att || 0) + 1; if (w) { e.status = 'fila'; e.next = Date.now() + w * 6e4; e.why = `Meta recusou, reenvio ${e.att} de 5`; } else { e.status = 'descartado'; e.next = 0; e.why = 'falhou em todas as tentativas'; } } else { e.status = 'enviado'; e.next = 0; e.why = 'simulado'; } };
+const envia = e => { if (T.casa) { e.status = 'interno'; e.why = 'prévia, nada vai para a Meta'; } else if (K.obj('set').main.falha) { const w = WAIT[e.att || 0]; e.att = (e.att || 0) + 1; if (w) { e.status = 'fila'; e.next = Date.now() + w * 6e4; e.why = `Meta recusou, reenvio ${e.att} de 5`; } else { e.status = 'descartado'; e.next = 0; e.why = 'falhou em todas as tentativas'; } } else { e.status = 'enviado'; e.next = 0; e.why = 'simulado'; } };
 K.track = (name, { st, se = '', tag = '', src = 'link', act = '', bot = false }) => {
   const s = K.one('store', st), tn = K.one('tenant', s?.tenant); if (!s?.status || !tn?.status) return null;
   if (name === 'VisitaLoja' && !['nfc', 'qr'].includes(src)) return null;
@@ -61,7 +65,12 @@ K.setCons = (tn, v) => { T.ls.set('cons.' + tn, { v, at: Date.now() }); const m 
 K.cron = todos => { let k = 0; ses.ev.filter(e => e.status === 'fila' && (todos || e.next <= Date.now())).forEach(e => { envia(e); k++; }); K.put('set', 'main', { cron: Date.now() }, true); keep(); return k; };
 
 /* Endereços */
-K.DOM = 'tcard.com.br';
+/* O domínio vai gravado nas tags e nos QR. No app próprio ele precisa ser definido em Sistema antes de imprimir. */
+const dom = () => K.obj('set').main?.dom || '';
+K.domOk = () => !T.casa || !!dom();
+Object.defineProperty(K, 'DOM', { get: () => dom() || (T.casa ? 'dominio-a-definir' : 'tcard.com.br') });
+K.semDom = () => { if (K.domOk()) return false; T.toast('Defina o domínio em Sistema antes de gravar ou imprimir tags.'); return true; };
+K.logo = (s, st = '') => s.logo ? `<img src="${T.img(s.logo)}" alt="${esc(s.name)}" ${st}>` : `<strong>${esc(s.name)}</strong>`;
 K.link = (st, se) => { const s = K.one('store', st), t = K.one('tenant', s?.tenant), v = se && K.one('seller', se); return `https://${t?.slug}.${K.DOM}/${s?.slug}${v ? '/' + v.slug : ''}`; };
 K.tagLink = (c, k) => `https://${K.DOM}/c/${c}/${k}`;
 const destino = (st, se, src, tag, redir) => { const s = K.one('store', st), t = s && K.one('tenant', s.tenant), v = se && K.one('seller', se); if (!s?.status || !t?.status) return { v: 'off', src, tag }; if (se && !v?.status) return { v: 'loja', st, src, tag, nota: 'Vendedor inativo: abre a página da loja.' }; return v ? { v: 'card', st: v.store, se, src, tag, redir } : { v: 'loja', st, src, tag, redir }; };

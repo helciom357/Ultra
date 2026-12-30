@@ -66,7 +66,9 @@ document.addEventListener('input', e => { const f = T.act[e.target.dataset?.inp]
 
 /* Conectores */
 const say = { needs_reauth:'A conexão com {s} expirou. Entre de novo em Configurações, Conectores, no Claude.', server_not_connected:'O conector {s} não está ligado na sua conta do Claude.', server_not_found:'O conector {s} não está ligado na sua conta do Claude.', selection_required:'Escolha no Claude qual conexão de {s} usar.', server_unavailable:'O {s} não respondeu agora.', blocked_by_policy:'A política da organização bloqueou esta ação no {s}.', approval_required:'Esta ação no {s} precisa ser liberada por você no Claude.', consent_required:'Libere o acesso ao {s} para esta página.', rate_limited:'Muitas consultas seguidas ao {s}. Espere um minuto.', response_too_large:'A resposta do {s} veio grande demais.', cancelled:'A chamada foi cancelada.', not_granted:'Esta página não tem acesso ao {s} nesta visualização.' };
-T.errTxt = (e, s) => e?.txt || (say[e?.code] || `O {s} respondeu com erro: ${String(e?.message || e || 'sem detalhe').slice(0, 180)}`).replace('{s}', s);
+/* No app próprio as conexões ficam no servidor, não na conta do Claude de cada pessoa */
+const casaTx = { needs_reauth: 'A chave do {s} venceu. Quem administra o app precisa trocar no servidor.', server_not_connected: 'O {s} não está ligado no servidor do app.', server_unavailable: say.server_unavailable, rate_limited: say.rate_limited, response_too_large: say.response_too_large, cancelled: say.cancelled };
+T.errTxt = (e, s) => e?.txt || ((T.casa ? casaTx : say)[e?.code] || `O {s} respondeu com erro: ${String(e?.message || e || 'sem detalhe').slice(0, 180)}`).replace('{s}', s);
 let mcp = null;
 /* Situação de cada conexão, mostrada no rodapé do menu */
 const con = T.con = { n8n: 'wait', ClickUp: 'wait' }, FORA = ['needs_reauth', 'server_not_connected', 'server_not_found', 'selection_required', 'server_unavailable', 'blocked_by_policy', 'consent_required', 'not_granted'];
@@ -109,7 +111,7 @@ T.get = (key, live, demo, fresh) => {
 };
 T.drop = p => { for (const k in cache) if (k.startsWith(p)) delete cache[k]; };
 let go; T.ready = new Promise(r => go = r);
-T.useDemo = () => { if (T.src !== 'wait') return; T.src = 'demo'; go(); T.render(); };
+T.useDemo = () => { if (T.src !== 'wait' || T.casa) return; /* no app próprio nunca entram dados de exemplo */ T.src = 'demo'; go(); T.render(); };
 T.act.useDemo = T.useDemo;
 T.act.reload = () => { T.drop(''); T.render(); };
 T.boot = async () => {
@@ -122,7 +124,7 @@ T.boot = async () => {
   cl.use('assets').then(a => T.assets = a, () => {});
 };
 T.demoNote = () => T.src === 'demo' ? `<div class="note">Dados de exemplo. Abra pelo Claude com os conectores n8n e ClickUp ligados para ver os reais.</div>` : '';
-T.loading = (el, what) => { el.innerHTML = `<div class="empty"><p>Buscando ${esc(what)}…</p></div>`; setTimeout(() => { if (T.src === 'wait' && el.isConnected && !T.$('[data-act=useDemo]', el)) el.innerHTML = `<div class="empty"><p>A conexão com seus sistemas está demorando.</p><button class="btn" data-act="useDemo">Ver com dados de exemplo</button></div>`; }, 9000); };
+T.loading = (el, what) => { el.innerHTML = `<div class="empty"><p>Buscando ${esc(what)}…</p></div>`; setTimeout(() => { if (T.src === 'wait' && el.isConnected && !T.$('[data-act=useDemo],[data-act=denovo]', el)) el.innerHTML = `<div class="empty"><p>A conexão com seus sistemas está demorando.</p>${T.casa ? '<button class="btn" data-act="denovo">Tentar de novo</button>' : '<button class="btn" data-act="useDemo">Ver com dados de exemplo</button>'}</div>`; }, 9000); };
 T.fail = (el, e, s) => { console.warn(e); el.innerHTML = `<div class="empty"><p>${esc(e?.code || e?.message ? T.errTxt(e, s) : 'Não deu para carregar.')}</p><button class="btn" data-act="reload">Tentar de novo</button></div>`; };
 /* Carrega e pinta em um elemento; ignora resposta velha */
 T.load = async (el, what, s, prom, paint) => {
@@ -162,7 +164,7 @@ T.savedTxt = () => T.db ? 'Salvo.' : 'Guardado só nesta aba, porque o banco nã
 
 /* Arquivos */
 T.file = async (filename, data, type = 'text/plain') => {
-  if (!T.dl) { T.toast('Baixar arquivos só funciona com o app aberto no Claude.'); return; }
+  if (!T.dl) { T.toast(T.casa ? 'O app ainda está abrindo. Tente de novo em instantes.' : 'Baixar arquivos só funciona com o app aberto no Claude.'); return; }
   try { await T.dl.save({ filename, data: data instanceof Blob ? data : new Blob([data], { type }) }); T.toast('Arquivo pronto: ' + filename); }
   catch (e) { if (e?.code !== 'cancelled') T.toast('O arquivo não foi baixado.'); }
 };

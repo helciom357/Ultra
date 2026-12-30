@@ -1,5 +1,5 @@
 /* Regras do servidor: quem pode o quê, conflito de edição e o link do cliente. */
-const X = require('./falso.js'), { F, su } = X, B = 'http://localhost:8787'; let n = 0, ruim = 0;
+const X = require('./falso.js'), { F, su } = X, B = process.env.BASE || 'http://localhost:8787'; let n = 0, ruim = 0;
 const ok = (c, t, x) => { n++; if (!c) { ruim++; console.log('FALHOU', t, x === undefined ? '' : JSON.stringify(x)); } };
 const cli = () => { const ck = {}; return async (m, u, b, h = {}) => { const bin = b instanceof Uint8Array, r = await fetch(B + u, { method: m, redirect: 'manual', headers: { ...(m === 'GET' ? {} : { origin: B }), ...(b && !bin ? { 'content-type': 'application/json' } : {}), cookie: Object.entries(ck).map(([k, v]) => `${k}=${v}`).join('; '), ...h }, body: b ? bin ? b : JSON.stringify(b) : undefined }); for (const c of r.headers.getSetCookie()) { const [k, v] = c.split(';')[0].split('='); if (v) ck[k] = v; else delete ck[k]; } const t = await r.text(); let j; try { j = JSON.parse(t); } catch {} return { st: r.status, j, t, h: r.headers, ck }; }; };
 (async () => {
