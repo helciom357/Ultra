@@ -19,7 +19,12 @@ const saude = async () => {
   return [{ k: 'ibis', n: 'Íbis', c: parou ? 'er' : ia.length ? 'am' : 'ok', st: parou ? 'Parada' : ia.length ? 'Funcionando, com aviso' : 'Funcionando', p: parou ? 'Uma parte essencial está desligada. Os posts podem não sair.' : ia.length ? fr(ia) : `Cuidando dos posts.${u ? ` Conferiu a fila ${ha(u)}.` : ''}` },
     { k: 'rep', n: 'Reportados', c: rPar ? 'er' : ra.length ? 'am' : 'ok', st: rPar ? 'Parado' : ra.length ? 'Funcionando, em parte' : 'Funcionando', p: rPar ? 'Os clientes não conseguem abrir os relatórios agora.' : ra.length ? fr(ra) : 'Os relatórios saem sozinhos nos dias 1 e 23.' }, tc()];
 };
-const tc = () => ({ k: 'tc', n: 'T.Card', c: 'pl', st: 'Em demonstração', p: 'Pronto para testar. Falta instalar no Hostinger.' });
+const tc = () => {
+  if (!T.casa) return { k: 'tc', n: 'T.Card', c: 'pl', st: 'Em demonstração', p: 'Pronto para testar. Falta instalar no Hostinger.' };
+  const at = t => T.tc.all(t).filter(x => x.status).length, l = at('store'), v = at('seller'), ins = T.coll('app')['chk-tc-host']?.ok;
+  return { k: 'tc', n: 'T.Card', c: 'pl', st: ins ? 'Instalado' : 'Ainda não está no ar', p: (l ? `${pl(l, 'loja', 'lojas')} e ${pl(v, 'vendedor', 'vendedores')} no cadastro.` : 'Nenhum cliente cadastrado.') + (ins ? '' : ' Falta instalar no servidor.') };
+};
+['tcard', 'app'].forEach(n => T.on(n, () => { const e = T.casa && $('#sa a[href="#solucoes-tc"]'); if (e) e.outerHTML = modulo(tc()); }));
 const SI = { ok: 'ok', am: 'alert', er: 'alert', pl: 'time', '': 'time' };
 const modulo = m => `<a class="mod" href="#solucoes-${m.k}"><span class="si ${m.c}">${ic(SI[m.c], 20)}</span><span class="mx"><span class="mt"><b>${m.n}</b><span class="${m.c}">${m.st}</span></span><span class="mp">${esc(m.p)}</span></span>${ic('r', 18)}</a>`;
 const geral = l => { const e = l.filter(m => m.c === 'er').map(m => m.n), a = l.filter(m => m.c === 'am').map(m => m.n), j = x => x.join(' e '); return e.length ? `${j(e)} ${e.length > 1 ? 'precisam' : 'precisa'} da sua atenção agora.` : a.length ? `Íbis e Reportados estão no ar. ${a.length > 1 ? 'Os dois têm um aviso para você ver.' : `Há um aviso em ${j(a)}.`}` : 'Íbis e Reportados estão funcionando. Não precisa fazer nada.'; };
